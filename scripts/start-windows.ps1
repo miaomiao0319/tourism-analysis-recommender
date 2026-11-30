@@ -1,3 +1,5 @@
+param([switch]$Demo)
+
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '..')
@@ -60,11 +62,26 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
 
     $modeArgs = @()
-    if (-not (Test-Path -LiteralPath '.env')) {
+    if ($Demo -or -not (Test-Path -LiteralPath '.env')) {
         Write-Host 'Starting in demo mode with sample data.'
         $modeArgs += '--demo'
     } else {
         Write-Host 'Starting with the database and batch configured in .env.'
+        $settings = & '.runtime/venv-windows/Scripts/python.exe' -c "import json, os; from dotenv import dotenv_values; config = dotenv_values('.env', interpolate=False); print(json.dumps({name: os.environ.get(name, config.get(name)) for name in ('DB_UNIX_SOCKET', 'SHANHE_WSL_DISTRO', 'SHANHE_WSL_USER', 'FLASK_PORT')}))" | ConvertFrom-Json
+        if ($LASTEXITCODE -ne 0) { throw 'Could not read the local database configuration.' }
+        if ($settings.DB_UNIX_SOCKET) {
+            $wslArgs = @()
+            if ($settings.SHANHE_WSL_DISTRO) { $wslArgs += @('--distribution', $settings.SHANHE_WSL_DISTRO) }
+            if ($settings.SHANHE_WSL_USER) { $wslArgs += @('--user', $settings.SHANHE_WSL_USER) }
+            $port = if ($settings.FLASK_PORT) { [int]$settings.FLASK_PORT } else { 5000 }
+            $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+            if ($listeners.Port -contains $port) {
+                Write-Host "Port $port is in use on Windows. Starting a fresh instance on a free port."
+                $port = 0
+            }
+            & wsl.exe @wslArgs --cd (Get-Location).Path --exec env "FLASK_PORT=$port" sh scripts/start-wsl-web.sh
+            exit $LASTEXITCODE
+        }
     }
     $env:FLASK_HOST = '127.0.0.1'
     & '.runtime/venv-windows/Scripts/python.exe' -m scripts.web --open-browser @modeArgs
