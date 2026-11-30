@@ -153,7 +153,6 @@ watch(view, key=>{if(key==='recommend' && meta.value && !result.value && !busy.v
       <div v-if="datasetError" role="alert" class="state"><h2>数据暂未就绪</h2><p>{{ datasetError }}</p><button class="secondary" @click="loadDataset()">重新连接</button></div>
       <div v-else-if="!info" class="state" role="status">正在读取数据批次…</div>
       <template v-else>
-        <div class="data-strip"><span class="status" :class="{test}">{{ test ? '演示样本' : '已接入真实批次' }}</span><span>数据截至 {{ month }}</span><button @click="showPanel('dataset')">查看说明 <span aria-hidden="true">↗</span></button></div>
         <SearchPage v-if="view==='search'" :key="meta.batch_id+selectedProvince" :client="client" :info="info" :batch="meta.batch_id" :initial-province="selectedProvince" @detail="showDetail" @batch-change="reloadExplorerBatch"/>
         <StatisticsPage v-else-if="view==='statistics'" :key="meta.batch_id" :client="client" :info="info" :batch="meta.batch_id" @province="openProvince" @batch-change="reloadExplorerBatch"/>
         <template v-else><form id="filters" class="filters" @submit.prevent="submit()">

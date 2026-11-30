@@ -12,7 +12,7 @@ Windows x64 用户克隆仓库后双击根目录的 `Start-Shanhe-Atlas.cmd`。�
 
 ## 先看页面
 
-交付包中的 `Shanhe_Atlas.html` 可以用新版 Edge、Chrome、Firefox 或 Safari 打开。离线版使用 3 条构造样本，地区、兴趣和排序偏好的组合结果来自演示服务预先保存的推荐响应。页面顶部标有“演示样本”。
+交付包中的 `Shanhe_Atlas.html` 可以用新版 Edge、Chrome、Firefox 或 Safari 打开。离线版使用 3 条构造样本，地区、兴趣和排序偏好的组合结果来自演示服务预先保存的推荐响应。导航栏的“数据说明”标明样本类型。
 
 ## 在电脑上启动 Flask 演示
 

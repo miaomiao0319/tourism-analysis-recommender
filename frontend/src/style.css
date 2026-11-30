@@ -22,10 +22,6 @@ nav .active {color:var(--green);border-bottom:2px solid var(--green)} nav a:hove
 h1,h2,h3,p {margin:0} h1,h2,h3 {font-family:var(--serif)}
 h1 {font-size:clamp(52px,5.2vw,80px);line-height:1.2;letter-spacing:.055em;font-weight:700;color:#173c2d}
 .hero p {font:500 clamp(15px,1.3vw,19px)/1.75 var(--serif);margin-top:15px}
-.data-strip {display:flex;gap:12px;align-items:center;padding:18px 0 0;color:var(--muted);font-size:12px;flex-wrap:wrap}
-.data-strip button {margin-left:auto;color:var(--green);font-size:12px}
-.status {border:1px solid #a4b1a3;background:#ebefe4;color:var(--green);padding:2px 8px;border-radius:3px}
-.status.test {border-color:#d7c0a3;color:#79441c;background:#f4ead8}
 .filters {display:grid;grid-template-columns:1fr 1fr .82fr;gap:clamp(12px,2vw,28px);align-items:end;padding:18px 0 15px}
 .filters label {min-width:0;display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:600;color:#394c40}
 select {width:100%;height:46px;background:#fcfbf6;border:1px solid #a9afa2;border-radius:5px;font-weight:400}
