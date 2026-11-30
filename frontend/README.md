@@ -6,6 +6,8 @@ Windows x64 用户克隆仓库后双击根目录的 `Start-Shanhe-Atlas.cmd`。�
 
 新克隆没有 `.env` 时使用仓库自带的演示样本，可直接操作推荐、查询和统计，无需安装 MySQL。要使用真实数据，先准备可访问的 MySQL 和已导入的 ready 批次，再按下文配置 `.env`。配置 `DB_UNIX_SOCKET` 时，启动器用 WSL 中已安装网页依赖的项目 `.venv` 运行后端。可以在本地 `.env` 中用 `SHANHE_WSL_DISTRO` 和 `SHANHE_WSL_USER` 指定发行版和有权连接 MySQL 的 Linux 用户，省略时使用 WSL 默认配置。
 
+从 GitHub 下载 ZIP 时，先解压整个仓库再双击。已配置真实库的电脑也可在仓库目录运行 `.\Start-Shanhe-Atlas.cmd -Demo`，直接打开演示样本。
+
 启动器每次从当前目录的源码构建网页。配置端口已有服务时，新实例使用空闲端口。窗口显示实际网址后会尝试打开默认浏览器。保留命令窗口，按 Ctrl+C 停止服务。
 
 ## 先看页面

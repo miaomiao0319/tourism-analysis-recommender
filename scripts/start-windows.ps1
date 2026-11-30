@@ -1,3 +1,5 @@
+param([switch]$Demo)
+
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '..')
@@ -60,7 +62,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
 
     $modeArgs = @()
-    if (-not (Test-Path -LiteralPath '.env')) {
+    if ($Demo -or -not (Test-Path -LiteralPath '.env')) {
         Write-Host 'Starting in demo mode with sample data.'
         $modeArgs += '--demo'
     } else {
@@ -77,7 +79,7 @@ try {
                 Write-Host "Port $port is in use on Windows. Starting a fresh instance on a free port."
                 $port = 0
             }
-            & wsl.exe @wslArgs --cd (Get-Location).Path --exec env "FLASK_PORT=$port" .venv/bin/python -m scripts.web --open-browser
+            & wsl.exe @wslArgs --cd (Get-Location).Path --exec env "FLASK_PORT=$port" sh scripts/start-wsl-web.sh
             exit $LASTEXITCODE
         }
     }
