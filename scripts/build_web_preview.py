@@ -4,15 +4,14 @@ import base64
 import gzip
 import itertools
 import json
+import os
 import subprocess
 from pathlib import Path
 
 from backend.app import create_app
-from backend.app.services.recommender import MODE_MATRICES
 from scripts.web_sample import BATCH, ROWS, SampleRepository
 
 ROOT = Path(__file__).resolve().parents[1]
-AMOUNTS = ["0", "59.99", "60", "69.99", "70", "100"]
 
 
 def recordings():
@@ -20,31 +19,26 @@ def recordings():
     dataset = http.get("/api/v1/dataset").get_json()
     dictionaries = dataset["data"]["dictionaries"]
     regions = {r["key"]: r["level"] + "_key" for r in dictionaries["regions"]}
-    price = dictionaries["price_policies"][0]
     results = {}
-    for region, tag, mode, amount in itertools.product(["", *regions], ["", *(t["code"] for t in dictionaries["types"])],
-                                                       MODE_MATRICES, ["", *AMOUNTS]):
-        if not (region or tag or amount):
+    for region, tag, mode in itertools.product(["", *regions], ["", *(t["code"] for t in dictionaries["types"])],
+                                               ("balanced", "interest", "quality")):
+        if not (region or tag):
             continue
         body = dict(batch_id=BATCH, mode=mode, type_codes=[tag] if tag else [])
         if region:
             body[regions[region]] = region
-        if amount:
-            body["budget"] = {"amount": amount, "currency": price["currency"], "price_policy_id": price["id"]}
         response = http.post("/api/v1/recommendations", json=body)
         if response.status_code != 200:
             raise ValueError(response.get_json())
-        results["|".join((region, tag, mode, amount))] = response.get_json()
+        results["|".join((region, tag, mode))] = response.get_json()
     details = {row["attraction_id"]: http.get("/api/v1/attractions/" + row["attraction_id"],
                query_string={"batch_id": BATCH}).get_json() for row in ROWS}
-    lists = {}
-    for sort in ("name_asc", "price_asc", "price_desc"):
-        params = dict(batch_id=BATCH, sort=sort)
-        if sort != "name_asc":
-            params.update(currency=price["currency"], price_policy_id=price["id"])
-        lists[sort] = http.get("/api/v1/attractions", query_string=params).get_json()["data"]["items"]
+    params = dict(batch_id=BATCH, sort="name_asc")
+    lists = {"name_asc": http.get("/api/v1/attractions", query_string=params).get_json()["data"]["items"]}
     stats = {}
     for entry in dataset["data"]["available_statistics"]:
+        if entry["metric"] != "attraction_count" or entry["scope"] not in ("province", "city", "grade"):
+            continue
         params = {k: v for k, v in entry.items() if v is not None}
         if entry["scope"] == "city":
             params["sort"] = "count_desc"
@@ -52,17 +46,18 @@ def recordings():
         if reply.status_code != 200:
             raise ValueError(reply.get_json())
         stats[entry["metric"] + "|" + entry["scope"]] = reply.get_json()["data"]["items"]
-    return dict(amounts=AMOUNTS, dataset=dataset, details=details, results=results, lists=lists, stats=stats)
+    return dict(dataset=dataset, details=details, results=results, lists=lists, stats=stats)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     out = parser.parse_args().output
-    subprocess.run(["npm", "run", "build", "--", "--mode", "offline"], cwd=ROOT / "frontend", check=True)
+    npm = "npm.cmd" if os.name == "nt" else "npm"
+    subprocess.run([npm, "run", "build", "--", "--mode", "offline"], cwd=ROOT / "frontend", check=True)
     assets = ROOT / ".runtime/web-preview"
-    js = (assets / "preview.iife.js").read_text().replace("</script", "<\\/script")
-    css = (assets / "preview.css").read_text()
+    js = (assets / "preview.iife.js").read_text(encoding="utf-8").replace("</script", "<\\/script")
+    css = (assets / "preview.css").read_text(encoding="utf-8")
     blob = json.dumps(recordings(), ensure_ascii=False, separators=(",", ":")).encode()
     data = base64.b64encode(gzip.compress(blob, mtime=0)).decode()
     html = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" '

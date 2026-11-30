@@ -1,11 +1,10 @@
 <script setup>
-import {ref,computed,watch,onBeforeUnmount} from 'vue'
+import {ref,computed,onMounted,onBeforeUnmount} from 'vue'
 import ChartPanel from './ChartPanel.vue'
 import outlines from './assets/provinces.json'
 const props=defineProps({client:Object,info:Object,batch:String})
 const emit=defineEmits(['province','batch-change'])
 const sections=ref({}), pending=ref(true)
-const policies=props.info.dictionaries.price_policies, policyId=ref(policies[0]?.id || '')
 const regions=new Map(props.info.dictionaries.regions.map(r=>[r.key,r]))
 const shapeNames=new Set(outlines.features.map(f=>f.properties.name))
 const names={unknown:'等级未知',conflict:'等级有分歧',unrated:'未评级',rated:'已评级'}
@@ -27,11 +26,8 @@ async function pages(params) {
 }
 async function refresh(){
   const seq=++serial; pending.value=true; sections.value={}
-  const p=policies.find(p=>p.id===policyId.value)
-  const fields=p?{currency:p.currency,price_policy_id:p.id}:{}
   const tasks={province:{metric:'attraction_count',scope:'province'},city:{metric:'attraction_count',scope:'city',sort:'count_desc'},
-    grade:{metric:'attraction_count',scope:'grade'},price:{metric:'price_summary',scope:'all',...fields},
-    hist:{metric:'price_histogram',scope:'all',...fields}}
+    grade:{metric:'attraction_count',scope:'grade'}}
   const keys=Object.keys(tasks)
   const output=await Promise.allSettled(keys.map(key=>pages(tasks[key])))
   if(seq!==serial)return
@@ -39,7 +35,7 @@ async function refresh(){
   sections.value=Object.fromEntries(output.map((r,i)=>[keys[i],r.status==='fulfilled'?{items:r.value}:{error:r.reason.message}]))
   pending.value=false
 }
-watch(policyId,refresh,{immediate:true})
+onMounted(refresh)
 onBeforeUnmount(()=>serial++)
 const batchRows=key=>sections.value[key]?.items || []
 function shortProvince(r) {
@@ -56,9 +52,6 @@ const unknownCity=computed(()=>batchRows('city').filter(r=>!r.dimensions.city_ke
 const cityBars=computed(()=>batchRows('city').filter(r=>r.dimensions.city_key).slice(0,10).map(r=>({
   name:regions.get(r.dimensions.city_key)?.name || r.dimensions.city_key,value:r.value.count})))
 const gradeBars=computed(()=>batchRows('grade').map(r=>({name:[r.dimensions.country_code,r.dimensions.grade_system==='UNKNOWN'?'':r.dimensions.grade_system,r.dimensions.grade_level || names[r.dimensions.grade_status]].filter(Boolean).join(' · '),value:r.value.count})))
-const price=computed(()=>batchRows('price')[0])
-const hist=computed(()=>batchRows('hist')[0])
-const bins=computed(()=>(hist.value?.value?.bins || []).map(b=>({name:b.upper===null?b.lower+' 及以上':'['+b.lower+', '+b.upper+')',value:b.count})))
 const mapOptions=computed(()=>{
  const values=provinceRows.value.filter(r=>r.name)
  return {tooltip:{trigger:'item',renderMode:'richText',formatter:p=>p.name+'　'+(p.data?p.data.value+' 条':'没有统计记录')},
@@ -85,10 +78,5 @@ function state(key) {return sections.value[key]?.error || (!batchRows(key).lengt
       <small>底图为 Natural Earth 1:50m，展示本项目 31 个省级覆盖地区。</small></section>
     <section class="chart-card"><h2>城市景点数量前十</h2><p>当前批次中，已知城市按景点记录数降序排列。</p><p v-if="state('city')" class="notice">{{state('city')}}</p><template v-else><ChartPanel v-if="cityBars.length" :options="bars(cityBars)" label="城市候选景点数量排行榜"/><p>城市未知 {{unknownCity}} 条，单独列示。</p></template></section>
     <section class="chart-card"><h2>景区等级分布</h2><p>按原始等级体系分组，保留未知、未评级与资料冲突。</p><p v-if="state('grade')" class="notice">{{state('grade')}}</p><ChartPanel v-else :options="bars(gradeBars)" label="景区等级分布"/></section>
-    <section class="chart-card"><h2>可比门票价格</h2><label v-if="policies.length>1">票价口径<select v-model="policyId"><option v-for="p in policies" :key="p.id" :value="p.id">{{p.ticket_basis}} · {{p.currency}}</option></select></label>
-      <p v-if="state('price')" class="notice">{{state('price')}}</p><p v-else-if="price?.status==='pending_policy'">票价比较口径尚未确定。</p>
-      <template v-else-if="price?.value"><p>可比 {{price.value.valid_count}} 条 / 候选 {{price.value.candidate_count}} 条</p><p v-if="price.status==='ok'">最低 {{price.value.min}} · 平均 {{price.value.mean}} · 最高 {{price.value.max}} {{price.dimensions.currency}}</p><p v-else>该口径下没有可比票价。</p></template>
-      <p v-if="state('hist')" class="notice">{{state('hist')}}</p><ChartPanel v-else-if="bins.length" :options="bars(bins)" label="可比票价区间数量"/>
-    </section>
   </div>
 </template>
